@@ -474,6 +474,23 @@ class TestImporter(cmptest.TestCase):
         self.assertEqual(date, datetime.date(2021, 5, 18))
 
     @docfile
+    def test_date_empty_lines(self, filename):
+        """\
+        2021-05-17, Test, 1.00
+
+        2021-05-18, Test, 1.00
+
+        """
+
+        class CSVImporter(Base):
+            date = Date(0)
+            names = False
+
+        importer = CSVImporter("Account:CSV", "EUR")
+        date = importer.date(filename)
+        self.assertEqual(date, datetime.date(2021, 5, 18))
+
+    @docfile
     def test_extract(self, filename):
         """\
         2021-05-17, Test, 1.00
@@ -494,6 +511,36 @@ class TestImporter(cmptest.TestCase):
           Assets:CSV  1.00 EUR
         """,
         )
+
+    @docfile
+    def test_extract_empty_lines(self, filename):
+        """\
+        2021-05-17, Test, 1.00
+
+        2021-05-18, Test, 2.00
+
+        """
+
+        class CSVImporter(Base):
+            date = Date(0)
+            narration = Column(1)
+            amount = Amount(2)
+            names = False
+
+        importer = CSVImporter("Assets:CSV", "EUR")
+        entries = importer.extract(filename, [])
+        self.assertEqualEntries(
+            entries,
+            """
+        2021-05-17 * "Test"
+          Assets:CSV  1.00 EUR
+
+        2021-05-18 * "Test"
+          Assets:CSV  2.00 EUR
+        """,
+        )
+        # Empty lines are counted in the line numbers.
+        self.assertEqual([e.meta["lineno"] for e in entries], [1, 3])
 
     @docfile
     def test_extract_payee(self, filename):
