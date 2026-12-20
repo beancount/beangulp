@@ -775,6 +775,50 @@ class TestImporter(cmptest.TestCase):
         self.assertEqual(len(entries), 1)
 
     @docfile
+    def test_extract_categorizer(self, filename):
+        """\
+        2021-05-17, Keep, -1.00, Food
+        2021-05-18, Drop, -2.00, Discard
+        """
+
+        class CSVImporter(Base):
+            date = Date(0)
+            narration = Column(1)
+            amount = Amount(2)
+            category = Column(3)
+            names = False
+
+            def finalize(self, txn, row):
+                return None if txn.narration == "Drop" else txn._replace(payee="Finalized")
+
+        def add_expense(txn, category):
+            self.assertEqual(txn.payee, "Finalized")
+            self.assertEqual(txn.narration, "Keep")
+            txn.postings.append(
+                data.Posting(
+                    "Expenses:" + category, -txn.postings[0].units, None, None, None, None
+                )
+            )
+            return txn
+
+        def with_row(txn, row):
+            return add_expense(txn, row.category)
+
+        def without_row(txn):
+            return add_expense(txn, "Fixed")
+
+        for categorizer, category in ((with_row, "Food"), (without_row, "Fixed")):
+            with self.subTest(category=category):
+                importer = CSVImporter("Assets:CSV", "EUR", categorizer=categorizer)
+                entries = importer.extract(filename, [])
+                self.assertEqual(len(entries), 1)
+                self.assertEqual(entries[0].postings[1].account, "Expenses:" + category)
+
+        entries = CSVImporter("Assets:CSV", "EUR").extract(filename, [])
+        self.assertEqual(len(entries), 1)
+        self.assertEqual(len(entries[0].postings), 1)
+
+    @docfile
     def test_report_exception(self, filename):
         """\
         2025-01-25, Test, -1.00

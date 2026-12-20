@@ -6,6 +6,7 @@ from enum import Enum
 import re
 
 from collections import defaultdict
+from inspect import signature
 from itertools import islice, tee
 from beancount.core import data
 
@@ -335,14 +336,17 @@ class Importer(beangulp.Importer, CSVReader):
       account: Importer default account.
       currency: Importer default currency.
       flag: Importer default flag for new transactions.
+      categorizer: Optional callable accepting a transaction and optionally
+        its CSV row. It runs after finalize() on retained transactions.
 
     """
 
-    def __init__(self, account, currency, flag="*"):
+    def __init__(self, account, currency, flag="*", *, categorizer=None):
         super().__init__()
         self.importer_account = account
         self.currency = currency
         self.flag = flag
+        self._categorizer = categorizer
 
     def date(self, filepath):
         """Implement beangulp.Importer::date()
@@ -415,6 +419,11 @@ class Importer(beangulp.Importer, CSVReader):
 
                 # Apply user processing to the transaction.
                 txn = self.finalize(txn, row)
+                if txn is not None and callable(self._categorizer):
+                    if len(signature(self._categorizer).parameters) < 2:
+                        txn = self._categorizer(txn)
+                    else:
+                        txn = self._categorizer(txn, row)
 
             except Exception as ex:
                 # Report input file location of processing errors. This could
@@ -424,7 +433,7 @@ class Importer(beangulp.Importer, CSVReader):
                     f"Error processing {filepath} line {lineno + 1} with values {row!r}"
                 ) from ex
 
-            # Allow finalize() to reject the row extracted from the current row.
+            # Allow user processing to reject the extracted transaction.
             if txn is None:
                 continue
 
