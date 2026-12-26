@@ -347,9 +347,10 @@ class Importer(beangulp.Importer, CSVReader):
     def date(self, filepath):
         """Implement beangulp.Importer::date()
 
-        Return the last date seen in the source file.
+        Return the last date seen in the source file, or None if the file
+        contains no data rows.
         """
-        return max(row.date for row in self.read(filepath) if row)
+        return max((row.date for row in self.read(filepath) if row), default=None)
 
     def account(self, filepath):
         """Implement beangulp.Importer::account()"""

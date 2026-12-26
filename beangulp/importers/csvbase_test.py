@@ -474,6 +474,20 @@ class TestImporter(cmptest.TestCase):
         self.assertEqual(date, datetime.date(2021, 5, 18))
 
     @docfile
+    def test_date_without_transactions(self, filename):
+        """\
+        Date, Narration, Amount
+
+        # No transactions.
+        """
+
+        class CSVImporter(Base):
+            date = Date("Date")
+
+        importer = CSVImporter("Account:CSV", "EUR")
+        self.assertIsNone(importer.date(filename))
+
+    @docfile
     def test_extract(self, filename):
         """\
         2021-05-17, Test, 1.00
