@@ -233,8 +233,14 @@ def print_extracted_entries(extracted: List[ExtractedEntry], output: io.TextIOBa
         output.write(SECTION.format(filepath) + "\n\n")
 
         for entry in entries:
-            duplicate = entry.meta.pop(DUPLICATE, False)
-            string = printer.format_entry(entry)
+            duplicate = entry.meta.get(DUPLICATE, False)
+            if DUPLICATE in entry.meta:
+                meta = entry.meta.copy()
+                del meta[DUPLICATE]
+                printable = entry._replace(meta=meta)
+            else:
+                printable = entry
+            string = printer.format_entry(printable)
             # If the entry is a duplicate, comment it out and report
             # of which other entry this is a duplicate.
             if duplicate:
