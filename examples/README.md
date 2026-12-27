@@ -111,3 +111,27 @@ Now run beancount with the beangulp importer:
 ```bash
 python import.py extract ./Downloads > tmp.beancount
 ```
+
+## Use the same configuration in Fava
+
+The example exports `CONFIG` (importer instances) and `HOOKS` (functions that
+run after extraction), the names Fava looks for. The command-line entry point
+uses those same lists. To try the import page, add these directives to the
+example's `ledger/ledger.beancount`:
+
+```beancount
+2021-01-01 custom "fava-option" "import-config" "../import.py"
+2021-01-01 custom "fava-option" "import-dirs" "../Downloads"
+```
+
+From the `examples` directory, with Fava installed in the same virtual
+environment, start it with:
+
+```bash
+PYTHONPATH="$PWD${PYTHONPATH:+:$PYTHONPATH}" fava ledger/ledger.beancount
+```
+
+The extra search path makes the example's sibling `importers/` package
+available when Fava loads `import.py`. An installed importer package does not
+need this extra path. See [Fava's import
+guide](https://github.com/beancount/fava/blob/main/src/fava/help/import.md) for further setup.

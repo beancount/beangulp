@@ -9,7 +9,8 @@ from beancount.core import data
 import beangulp
 
 
-importers = [
+# Fava discovers these names when loading this file as an import config.
+CONFIG = [
     utrade.Importer(
         "USD",
         "Assets:US:UTrade",
@@ -68,9 +69,9 @@ def process_extracted_entries(extracted_entries_list, ledger_entries):
     ]
 
 
-hooks = [process_extracted_entries]
+HOOKS = [process_extracted_entries]
 
 
 if __name__ == "__main__":
-    ingest = beangulp.Ingest(importers, hooks)
+    ingest = beangulp.Ingest(CONFIG, HOOKS)
     ingest()
