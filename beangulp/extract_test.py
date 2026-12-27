@@ -140,3 +140,21 @@ class TestPrint(unittest.TestCase):
 
             """),
         )
+
+    def test_print_duplicate_entries_twice(self):
+        entries, _, _ = parser.parse_string(
+            '2025-01-01 * "Repeated statement row"\n  Assets:Tests  10.00 USD\n',
+            report_filename="/path/to/ledger.beancount",
+        )
+        original = entries[0]
+        duplicate = original._replace(meta={**original.meta, extract.DUPLICATE: original})
+        extracted = [("/path/to/statement.csv", [duplicate], None, None)]
+
+        outputs = [io.StringIO(), io.StringIO()]
+        for output in outputs:
+            extract.print_extracted_entries(extracted, output)
+
+        self.assertEqual(outputs[0].getvalue(), outputs[1].getvalue())
+        self.assertIn("; duplicate of /path/to/ledger.beancount:1", outputs[0].getvalue())
+        self.assertIn('; 2025-01-01 * "Repeated statement row"', outputs[0].getvalue())
+        self.assertIs(duplicate.meta[extract.DUPLICATE], original)
