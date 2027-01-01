@@ -180,6 +180,38 @@ class TestHeuristicComparator(cmptest.TestCase):
         compare(False, "base", "too-late")
         compare(False, "base", "non-accounts")
 
+    @loader.load_doc()
+    def test_interpolated_counterpart(self, entries, _, __):
+        """
+        plugin "beancount.plugins.auto_accounts"
+
+        2025-01-01 * "Ledger"
+          Assets:Bank   -100 USD
+          Expenses:Food
+        2025-01-01 * "Import"
+          Expenses:Food  100 USD
+          Assets:Bank
+        2025-01-01 * "Refund"
+          Expenses:Food -100 USD
+          Assets:Bank
+        2025-01-01 * "Other purchase"
+          Expenses:Food   99 USD
+          Assets:Bank
+        """
+        ledger, imported, refund, other = data.filter_txns(entries)
+        for txn, expected in ((imported, True), (refund, False), (other, False)):
+            partial = txn._replace(postings=txn.postings[:1])
+            for candidate in (partial, txn):
+                self.assertEqual(self.comparator(ledger, candidate), expected)
+                self.assertEqual(self.comparator(candidate, ledger), expected)
+
+        # Matching the expense alone is insufficient when both sides are known.
+        expense, bank = imported.postings
+        different = imported._replace(
+            postings=[expense, bank._replace(account="Assets:Cash")]
+        )
+        self.assertFalse(self.comparator(ledger, different))
+
 
 class TestSamelinkComparator(cmptest.TestCase):
     def setUp(self):
