@@ -93,7 +93,9 @@ def heuristic_comparator(
       specified with `max_date_delta`,
 
     - amounts on postings corresponding to the same account are within some
-      fraction of each other (default: 5%), and
+      fraction of each other (default: 5%). If the explicit accounts do not
+      overlap, a single explicit amount can instead match an exact interpolated
+      counterpart in a two-posting transaction, and
 
     - the set of accounts of the two transactions are the same or one is a
       subset of the other.
@@ -141,6 +143,15 @@ def heuristic_comparator(
 
         # Look for amounts on common accounts.
         common_keys = set(amounts1) & set(amounts2)
+        if not common_keys:
+            if len(entry1.postings) == 1:
+                return _matches_counterpart(entry2, amounts1)
+            if len(entry2.postings) == 1:
+                return _matches_counterpart(entry1, amounts2)
+            return _matches_counterpart(entry1, amounts2) and _matches_counterpart(
+                entry2, amounts1
+            )
+
         for key in sorted(common_keys):
             # Compare the amounts.
             number1 = amounts1[key]
@@ -205,6 +216,18 @@ def same_link_comparator(regex: Optional[str] = None) -> Comparator:
         return bool(links1 & links2)
 
     return cmp
+
+
+def _matches_counterpart(entry, explicit):
+    """Require an exact signed match when only the balancing leg is shared."""
+    if len(entry.postings) != 2 or len(explicit) != 1:
+        return False
+    for posting in entry.postings:
+        if posting.meta and interpolate.AUTOMATIC_META in posting.meta:
+            units = posting.units
+            if isinstance(units, amount.Amount) and units.number != ZERO:
+                return explicit.get((posting.account, units.currency)) == units.number
+    return False
 
 
 def amounts_map(entry):
