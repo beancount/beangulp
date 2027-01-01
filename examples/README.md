@@ -111,3 +111,29 @@ Now run beancount with the beangulp importer:
 ```bash
 python import.py extract ./Downloads > tmp.beancount
 ```
+
+## Optional command defaults
+
+This example requires Click 8.3 or later. Older versions can silently ignore
+the default source paths.
+
+To use the example's `Downloads` and `documents` directories even when
+running the script from another directory, replace the final `ingest()`
+call in `import.py` with the following code inside the main block:
+
+```python
+from pathlib import Path
+
+root = Path(__file__).resolve().parent
+sources = [str(root / "Downloads")]
+ingest.cli(default_map={
+    "identify": {"src": sources},
+    "extract": {"src": sources},
+    "archive": {"src": sources, "destination": str(root / "documents")},
+})
+```
+
+Click expects a list for `src` because each command accepts multiple paths.
+Explicit source paths replace the list for that invocation. Use
+`archive --dry-run` to preview the moves before archiving, or
+`archive --dry-run -o OTHER_DIR` to preview a different existing destination.
